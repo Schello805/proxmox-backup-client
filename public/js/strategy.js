@@ -1,3 +1,4 @@
+import { renderInsights } from '/js/insights.js';
 import { installExecutionViews } from '/js/execution.js';
 export function installStrategy({api,element,date,scheduleText,notice,editAppSource}) {
  const $=selector=>document.querySelector(selector);
@@ -175,6 +176,7 @@ export function installStrategy({api,element,date,scheduleText,notice,editAppSou
   if(!stored)return;
   const d=stored.document.data;
   metric($('#strategyMetrics'),[[d.plans.filter(plan=>plan.implementation==='planned').length,'Noch geplant','Noch nicht als eingerichtet bestätigt'],[stored.view.external.filter(plan=>plan.executionReady).length,'Umsetzung dokumentiert','App-verknüpft oder extern eingerichtet'],[d.datasets.length,'Datenbestände',d.sources.length+' Quellgeräte'],[d.locations.length,'Standorte','Gemeinsame Ausfallbereiche beachten']]);
+  renderInsights(stored,snapshot,element,date,scheduleText);
   renderLivePaths();renderPaths();renderInventory();renderPlanList();renderCalendar();execution.render();filterJobs();
   // Preserve unsaved mapping selections during background refreshes.
   if(!$('#strategyMapping').dataset.dirty)mappingEditor($('#strategyMapping'),stored.document,stored.document.mapping);
@@ -204,6 +206,9 @@ export function installStrategy({api,element,date,scheduleText,notice,editAppSou
   const planName=field(grid,'Name','name',p.name);planName.required=true;planName.closest('label').append(n('small','Frei wählbar. Die Zuordnung erfolgt über deine Auswahl, unabhängig vom Namen.','hint'));
   const implementation=field(grid,'Umsetzung','implementation',p.implementation||'planned',[{id:'planned',name:'Geplant · noch nicht eingerichtet'},{id:'external',name:'Extern umgesetzt'},{id:'app',name:'Durch diese App umgesetzt'}]);
   const executor=field(grid,'Ausführendes System','executor',p.executor||'');executor.placeholder='z. B. Proxmox pve · Datacenter → Backup';
+  const group=field(grid,'PBS-Gruppe (optional)','pbs_group',p.pbs_group||'');
+  group.placeholder='z. B. vm/100 oder ct/119';
+  group.closest('label').append(n('small','Zeigt den letzten Snapshot aus dem zugeordneten PBS-Ziel. Bestand unter Ziele aktualisieren.'));
   const source=field(grid,'Ursprüngliches Quellgerät','source_id',p.source_id,stored.document.data.sources);
   field(grid,'Ziel','target_id',p.target_id,stored.document.data.targets.map(target=>({...target,name:(stored.document.data.sources.find(device=>device.id===target.device_id)?.name?stored.document.data.sources.find(device=>device.id===target.device_id).name+' / ':'')+target.name})));
   field(grid,'Software (optional)','software_id',p.software_id||'',[{id:'',name:'Nicht festgelegt'},...stored.document.data.software]);
@@ -268,7 +273,7 @@ export function installStrategy({api,element,date,scheduleText,notice,editAppSou
   appMapping.addEventListener('change',paintAppSchedules);
   datasetBox.addEventListener('change',paintAppMapping);form.elements.target_id.addEventListener('change',paintAppMapping);
   function implementationChanged(){
-   const app=implementation.value==='app';appBox.hidden=!app;executor.closest('label').hidden=implementation.value!=='external';executor.required=implementation.value==='external';
+   const app=implementation.value==='app';appBox.hidden=!app;executor.closest('label').hidden=implementation.value!=='external';executor.required=implementation.value==='external';group.closest('label').hidden=implementation.value!=='external';
    for(const key of ['schedule_type','start_time','day_of_month','duration_minutes'])form.elements[key].closest('label').hidden=app||key==='day_of_month'&&form.elements.schedule_type.value!=='monthly';
    days.hidden=app||form.elements.schedule_type.value!=='weekly';if(app)paintAppMapping();
   }
@@ -368,5 +373,5 @@ export function installStrategy({api,element,date,scheduleText,notice,editAppSou
  function calendar(mode){calendarMode=mode;$('#calendarWeek').setAttribute('aria-pressed',String(mode==='week'));$('#calendarAgenda').setAttribute('aria-pressed',String(mode==='agenda'));renderCalendar();}
  $('#calendarWeek').onclick=()=>calendar('week');$('#calendarAgenda').onclick=()=>calendar('agenda');
  $('#calendarPrevious').onclick=()=>{calendarOffset--;void load(true);};$('#calendarNext').onclick=()=>{calendarOffset++;void load(true);};$('#calendarToday').onclick=()=>{calendarOffset=0;void load(true);};
- return {async refreshBindings(){await load(true);if(!$('#strategyEditor').hidden)refreshPlanBindings?.();},sourcesRendered:execution.sources,sourceAliases:execution.sourceAliases,sourceStates:execution.sourceStates,update(data){snapshot=data;renderLivePaths();execution.render();filterJobs();void load();},activity(data){if(!snapshot)return;snapshot={...snapshot,drive:data.drive,folders:snapshot.folders.map(source=>({...source,job:data.jobs[source.id]||source.job}))};renderLivePaths();filterJobs();},async open(page,id,tab){await load(true);if(page==='strategy'){goTab(activeTab);if(id==='plan'&&tab)editPlan(tab);else if(id==='new')editPlan(undefined,tab);else if(id==='entity'&&tab){const [kind,key]=tab.split('~');if(['datasets','targets','sources','locations','software','networks'].includes(kind)){goTab('inventory');$('#inventoryKind').value=kind;renderInventory();editEntity(kind,key);}}else $('#strategyEditor').hidden=true;}else renderCalendar();}};
+ return {async refreshBindings(){await load(true);if(!$('#strategyEditor').hidden)refreshPlanBindings?.();},sourcesRendered:execution.sources,sourceAliases:execution.sourceAliases,sourceStates:execution.sourceStates,update(data){snapshot=data;renderLivePaths();execution.render();filterJobs();void load();},activity(data){if(!snapshot)return;snapshot={...snapshot,drive:data.drive,folders:snapshot.folders.map(source=>({...source,job:data.jobs[source.id]||source.job}))};renderLivePaths();filterJobs();},async open(page,id,tab){await load(true);if(page==='insights')return;if(page==='strategy'){goTab(activeTab);if(id==='plan'&&tab)editPlan(tab);else if(id==='new')editPlan(undefined,tab);else if(id==='entity'&&tab){const [kind,key]=tab.split('~');if(['datasets','targets','sources','locations','software','networks'].includes(kind)){goTab('inventory');$('#inventoryKind').value=kind;renderInventory();editEntity(kind,key);}}else $('#strategyEditor').hidden=true;}else renderCalendar();}};
 }

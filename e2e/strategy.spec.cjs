@@ -158,3 +158,16 @@ test('Kopie eines App-Plans verwendet bestehende Zuordnungen und erzeugt keinen 
  await page.getByRole('navigation',{name:'Hauptnavigation',exact:true}).getByRole('link',{name:/Backup-Planung$/}).click();await page.getByRole('button',{name:'Backup-Pläne',exact:true}).click();await page.locator('[data-plan-id="daily"]').getByRole('button',{name:'Kopieren',exact:true}).click();const editor=page.locator('#strategyEditor');await expect(editor.getByLabel('Umsetzung',{exact:true})).toHaveValue('app');await expect(editor.getByLabel('Zuordnung Dokumente',{exact:true})).toHaveValue('software');await expect(editor.getByLabel('Zuordnung Plan-PBS',{exact:true})).toHaveValue('primary');await editor.getByRole('button',{name:'Plan speichern',exact:true}).click();await expect(editor).toBeHidden();
  const saved=await(await page.request.get('/api/strategy')).json();expect(saved.document.data.plans).toHaveLength(3);expect(saved.view.jobs).toHaveLength(6);expect(saved.view.linkedJobs).toBe(1);expect(saved.document.mapping).toEqual(mapping);expect((await(await page.request.get('/api/status')).json()).config).toEqual(cfg);
 });
+test('Schutzbericht zeigt vorhandene Pläne und erhält die Konfiguration beim Neuladen',async({page})=>{
+ await login(page,{sourceDetails:false});await importPlanner(page);
+ await page.locator('#plannerConfirm').check();await page.locator('#plannerApply').click();
+ await expect(page.locator('#strategyFeedback')).toContainText('Planner importiert');
+ const read=async()=>[(await(await page.request.get('/api/strategy')).json()).document,(await(await page.request.get('/api/status')).json()).config];
+ const before=await read();
+ await page.locator('a[data-page="insights"]').click();
+ await expect(page.locator('#reportBody')).toContainText('Dokumente');
+ await page.reload();
+ await expect(page.locator('#reportBody')).toContainText('Test-NAS');
+ await expect(page.locator('#reportBody')).toContainText('Wiederherstellung');
+ expect(await read()).toEqual(before);
+});

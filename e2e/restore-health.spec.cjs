@@ -5,6 +5,9 @@ test('Restore tab opens matching datastore, retrieves only source snapshots and 
  await expect(page).toHaveURL(/#jobs\/software\/restore$/);await expect(page.locator('#restoreInfo')).toContainText('Bestand noch nicht abgerufen');await expect(page.locator('#copyRestoreSnapshot')).toBeDisabled();
  await expect(page.getByRole('link',{name:'PBS-Inhalt öffnen ↗'})).toHaveAttribute('href','https://localhost:8007/#DataStore-test-store:content');
  await page.getByRole('button',{name:'Bestand vom PBS abrufen',exact:true}).click();await expect(page.locator('#restoreSnapshot option')).toHaveCount(1);await expect(page.locator('#restoreSelection')).toContainText('host/software/');await expect(page.locator('#restoreSelection')).toContainText('qnap-software.pxar.didx');
+ await page.locator('#testGood').click();await expect(page.locator('#testNote')).toContainText('Erfolg dokumentiert');
+ const result=await (await page.request.get('/api/strategy')).json();
+ expect(result.view.jobs.find(job=>job.sourceId==='software').restoreTest.ok).toBe(true);
  await expect(page.locator('.restore-steps li')).toHaveCount(3);await page.screenshot({path:testInfo.outputPath('restore-source.png'),fullPage:true});
  await page.getByRole('button',{name:'Verlauf',exact:true}).click();await expect(page.locator('#historyDialog')).toBeVisible();await page.getByRole('button',{name:'Wiederherstellen',exact:true}).click();await page.reload();await expect(page.locator('#restoreInfo')).toContainText('host/software');
  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

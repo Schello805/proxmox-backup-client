@@ -1,3 +1,4 @@
+import { driveDetails } from '/js/insights.js';
 export function installDrive({ api, element, notice, scheduleText, date }) {
   const $ = selector => document.querySelector(selector), form = $('#driveForm');
   let initialized = false, dirty = false, loading = false, currentJob = null, pendingAction = false;
@@ -15,7 +16,7 @@ export function installDrive({ api, element, notice, scheduleText, date }) {
     $('#driveMessage').textContent = job.message || 'Daten auswählen, speichern und Verbindung prüfen.';
     $('#driveLast').textContent = job.lastSuccess ? 'Letzter Erfolg: ' + date(job.lastSuccess) : 'Noch kein erfolgreicher Lauf';
     const v = job.verification; const verificationText = !v ? 'Zielbestand: noch nicht geprüft' : v.status === 'running' ? 'Zielbestand wird geprüft …' : `${v.status === 'success' ? 'Zielvergleich erfolgreich' : v.status === 'cancelled' ? 'Zielprüfung abgebrochen' : 'Zielprüfung fehlgeschlagen'} · ${v.method === 'hash' ? 'Prüfsummen soweit verfügbar' : 'Dateien und Größen'}${v.checkedAt ? ' · ' + date(v.checkedAt) : ''}`;
-    $('#driveVerification').textContent = verificationText;
+    $('#driveVerification').textContent = [verificationText,driveDetails(job)].filter(Boolean).join(' · ');
     const syncing = job.settings?.mode === 'sync', versioned = job.settings?.mode === 'backup';
     const modeLabel = versioned ? 'Sicherung mit Versionen' : syncing ? 'Abgleich mit Löschen' : 'Abgleich ohne Löschen';
     $('#driveStart').textContent = versioned ? 'Jetzt mit Versionen sichern' : syncing ? 'Jetzt synchronisieren' : 'Jetzt nach Drive kopieren';
@@ -38,7 +39,7 @@ export function installDrive({ api, element, notice, scheduleText, date }) {
     $('#driveVerify').disabled = busy || pendingAction || !configured;
     $('#overviewDriveVerify').disabled = busy || pendingAction || !configured;
     $('#overviewDriveProgress').hidden = false;
-    $('#overviewDriveProgress').textContent = busy ? job.message || '' : verificationText;
+    $('#overviewDriveProgress').textContent = busy ? job.message || '' : $('#driveVerification').textContent;
     $('#overviewDriveProgress').title = verificationText;
     $('#driveVerification').textContent = (job.transferredAt ? 'Übertragung beendet: ' + date(job.transferredAt) + ' · ' : '') + verificationText;$('#overviewDriveProgress').title=job.message||'';
     const progress = job.progress, total = progress?.totalBytes, bytes = progress?.bytes;

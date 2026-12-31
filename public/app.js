@@ -153,7 +153,7 @@ function navigate() {
   if (location.hash === '#systemDialog') { history.replaceState(null, '', '#settings'); $('#systemMaintenance').open = true; }
   if (/^#overview\/[a-z][a-z0-9_-]*\/(edit|history|restore|log)$/.test(location.hash)) history.replaceState(null, '', location.hash.replace('#overview/', '#jobs/'));
   const [requested, id, tab] = location.hash.slice(1).split('/');
-  const page = ['overview','settings','targets','guide','sourcesDialog','pbsDialog','mountTools','logs','jobs','assistant','strategy','schedule'].includes(requested) ? requested : 'overview';
+  const page = ['overview','settings','targets','guide','sourcesDialog','pbsDialog','mountTools','logs','jobs','assistant','strategy','schedule','insights'].includes(requested) ? requested : 'overview';
   document.body.dataset.page = page;
   if (!id || page === 'assistant') window.scrollTo({ top: 0, behavior: 'instant' });
   document.querySelectorAll('.page').forEach(el => el.hidden = el.id !== page);
@@ -161,7 +161,7 @@ function navigate() {
   (page === 'jobs' ? $('#jobsActivitySlot') : $('#overviewActivitySlot')).append($('.activity'));
   if (!savedConfig) return;
   if (page === 'assistant') assistant?.open(id);
-  if (page === 'strategy' || page === 'schedule') strategyUI?.open(page,id,tab);
+  if (page === 'strategy' || page === 'schedule' || page === 'insights') strategyUI?.open(page,id,tab);
   if (page === 'mountTools') document.dispatchEvent(new Event('open-mount-tools'));
   if (page === 'sourcesDialog') renderSources();
   if (page === 'pbsDialog') openPBS(id);

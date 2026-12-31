@@ -30,6 +30,12 @@ function main() {
   }
   const checks = checkRuntime({ data, configFile: file, port: Number(process.env.PORT ?? 3000) });
   const config = loadConfig(file, path.join(root, 'config.example.json'), process.env.APP_PASSWORD || '', { readOnly: true });
+  const plannerFile=path.join(data,'strategy.json');
+  if(fs.existsSync(plannerFile)){
+    const existing=JSON.parse(fs.readFileSync(plannerFile,'utf8'));
+    const normalized=require('../lib/strategy').normalize(existing).document;
+    console.log('OK Backup-Planung · '+normalized.data.plans.length+' aktive Pläne');
+  }
   for (const check of checks) console.log(`OK ${check.name}: ${check.message}`);
   console.log(`OK Konfiguration: Schema ${config.schemaVersion}, ${config.sources.length} Quellen, ${config.timezone}`);
   try { execFileSync('proxmox-backup-client', ['version'], { timeout: 5000, stdio: 'pipe' }); console.log('OK Proxmox Backup Client ausführbar.'); }

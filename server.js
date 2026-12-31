@@ -98,7 +98,7 @@ const server = http.createServer(async (req, res) => {
       if (req.headers['x-requested-with'] !== 'qnap-dashboard') return json(res, 403, { error: 'Anfrage-Header fehlt.' });
     }
     // Nur die App-Hülle ist öffentlich. Daten und Aktionen benötigen eine Sitzung.
-    const assets = { '/favicon.svg': ['favicon.svg', 'image/svg+xml'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/workspace.css': ['workspace.css', 'text/css'], ...Object.fromEntries(['execution','strategy','source-help','partitions','logbook','dashboard','gdrive','api','views','forms','maintenance','assistant','timeline','problems','operations','controls','restore'].map(name => ['/js/' + name + '.js', ['js/' + name + '.js', 'text/javascript']])) };
+    const assets = { '/js/insights.js':['js/insights.js','text/javascript'], '/favicon.svg': ['favicon.svg', 'image/svg+xml'], '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/workspace.css': ['workspace.css', 'text/css'], ...Object.fromEntries(['execution','strategy','source-help','partitions','logbook','dashboard','gdrive','api','views','forms','maintenance','assistant','timeline','problems','operations','controls','restore'].map(name => ['/js/' + name + '.js', ['js/' + name + '.js', 'text/javascript']])) };
     if (req.method === 'GET' && assets[url.pathname]) {
       const [file, type] = assets[url.pathname]; res.writeHead(200, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache' });
       return res.end(fs.readFileSync(path.join(ROOT, 'public', file)));
@@ -110,7 +110,24 @@ const server = http.createServer(async (req, res) => {
     if (req.method==='POST' && isMaintenance()) return json(res,409,{error:'Update läuft oder wurde angefordert. Nach Abschluss erneut versuchen.'});
     if (req.method==='GET' && url.pathname==='/api/updates/install') return json(res,200,await webUpdates.status());
     if (req.method==='POST' && url.pathname==='/api/updates/install') return json(res,202,await webUpdates.start(await body(req)));
-    if (req.method === 'GET' && url.pathname === '/api/strategy') return json(res,200,{document:strategyDocument,revision:strategy.revision(strategyDocument),view:strategy.strategyView(strategyDocument,getConfig(),state,drive.snapshot(),new Date(),url.searchParams.get('week'))});
+    if (req.method === 'GET' && url.pathname === '/api/strategy') {
+      const config=getConfig();
+      const view=strategy.strategyView(strategyDocument,config,state,drive.snapshot(),new Date(),url.searchParams.get('week'));
+      const available=new Set(targetsFor(config).filter(t=>t.repository).map(t=>t.id));
+      for(const plan of strategyDocument.data.plans){
+        if(!plan.pbs_group)continue;
+        const target=strategyDocument.mapping.targets?.[plan.target_id];
+        const entry=view.external.find(item=>item.planId===plan.id);
+        if(!entry||!available.has(target))continue;
+        const cache=pbs.current(target);
+        entry.evidence={checkedAt:cache.checkedAt,error:cache.error,time:cache.snapshots?.find(s=>s.group===plan.pbs_group)?.time};
+      }
+      for(const job of view.jobs.filter(j=>j.engine==='pbs')){
+        const test=state.restoreTests?.[job.sourceId];
+        if(test?.key===pbs.current(job.targetId).key && test?.key)job.restoreTest={at:test.at,ok:test.ok,snapshot:test.snapshot};
+      }
+      return json(res,200,{document:strategyDocument,revision:strategy.revision(strategyDocument),view});
+    }
     if (req.method === 'POST' && url.pathname === '/api/strategy/preview') {
       const input=await body(req),preview=strategy.normalize(input.document);
       return json(res,200,{...preview,revision:strategy.revision(strategyDocument),counts:Object.fromEntries(Object.entries(preview.document.data).map(([key,rows])=>[key,rows.length]))});
@@ -239,6 +256,17 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/notifications/test') {
       await sendNotification(configs.get().notifications, 'Test von QNAP Backup Control: Benachrichtigungen funktionieren.');
       state.notification = { ok: true, at: new Date().toISOString(), message: 'Test zugestellt.' }; persist(); return json(res, 200, { success: true });
+    }
+    const testRoute=url.pathname.match(/^\/api\/restore\/([a-z][a-z0-9_-]{0,39})\/test$/);
+    if(req.method==='POST' && testRoute){
+      const input=await body(req), source=configs.sourceFor(testRoute[1]);
+      if(!source || source.partitioned || source.target==='gdrive' || typeof input.ok!=='boolean')throw new Error('Ungültiger Test.');
+      const cache=pbs.current(source.target||'primary');
+      const info=restoreInfo(source,getConfig(),cache);
+      if(!cache.key || cache.error || !info.snapshots.some(s=>s.snapshot===input.snapshot && s.archivePresent))throw new Error('Snapshot und Archiv zuerst im PBS-Bestand bestätigen.');
+      const test={at:new Date().toISOString(),ok:input.ok,snapshot:input.snapshot};
+      (state.restoreTests??={})[source.id]={...test,key:cache.key};persist();
+      return json(res,200,test);
     }
     const restore = url.pathname.match(/^\/api\/restore\/([a-z][a-z0-9_-]{0,39})(\/refresh)?$/);
     if (restore && configs.sourceFor(restore[1]) && (req.method === 'GET' && !restore[2] || req.method === 'POST' && restore[2])) {

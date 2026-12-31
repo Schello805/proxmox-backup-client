@@ -1,8 +1,17 @@
 export function installRestore({ api, element, date, showContext }) {
   const $ = selector => document.querySelector(selector);
   let sourceId = null, info = null, epoch = 0;
+  for(const [id,ok] of [['#testGood',true],['#testBad',false]])$(id).onclick=async()=>{
+    const token=epoch, snapshot=$('#restoreSnapshot').value;
+    try{
+      const result=await api('/api/restore/'+sourceId+'/test',{snapshot,ok});
+      if(epoch===token && snapshot===$('#restoreSnapshot').value)$('#testNote').textContent=(result.ok?'Erfolg':'Fehlschlag')+' dokumentiert · '+date(result.at);
+    }catch(error){if(epoch===token)$('#testNote').textContent=error.message;}
+  };
   function selection() {
     const selected = info?.snapshots.find(snapshot => snapshot.snapshot === $('#restoreSnapshot').value);
+    $('#recordTest').hidden=!selected?.archivePresent || Boolean(info.error);
+    $('#testNote').textContent='';
     $('#copyRestoreSnapshot').disabled = !selected;
     $('#restoreSelection').replaceChildren();
     if (!selected) { $('#restoreSelection').textContent = 'Noch kein Snapshot dieser Backup-Gruppe im abgerufenen Bestand. Bestand vom PBS abrufen oder im PBS prüfen.'; return; }
@@ -19,7 +28,7 @@ export function installRestore({ api, element, date, showContext }) {
   }
   async function open(id, fresh = false) {
     sourceId = id; const token = ++epoch; showContext('restorePanel', id);
-    info = null; $('#restoreTitle').textContent = 'Wiederherstellung prüfen'; $('#restoreInfo').textContent = 'Bestand wird geladen …'; $('#restoreFeedback').textContent = '';
+    $('#recordTest').hidden=true;info = null; $('#restoreTitle').textContent = 'Wiederherstellung prüfen'; $('#restoreInfo').textContent = 'Bestand wird geladen …'; $('#restoreFeedback').textContent = '';
     $('#openRestorePBS').hidden = true; $('#copyRestoreSnapshot').disabled = true; $('#restoreSnapshot').disabled = true; $('#refreshRestore').disabled = true; $('#restoreSelection').replaceChildren();
     try { const result = await api(`/api/restore/${id}${fresh ? '/refresh' : ''}`, fresh ? {} : undefined); if (token !== epoch) return; render(result); }
     catch(e) { if (token === epoch) { $('#restoreInfo').textContent = 'Bestand konnte nicht geladen werden.'; $('#restoreFeedback').textContent = e.message; } }

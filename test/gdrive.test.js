@@ -12,7 +12,7 @@ function fixture(options = {}) {
     const child = new EventEmitter(); child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.kill = signal => { child.signal = signal; if (!options.holdKill) setImmediate(() => child.emit('close', null)); };
     calls.push({command,args,opts});
     if (['copy','sync'].includes(args[0]) || args[0] === 'check' && options.holdCheck) children.push(child);
-    else setImmediate(() => { if (args[0] === 'check' && options.checkError) { child.emit('close', 1); return; } if(args[0] === 'about') { if(options.quotaError) { child.emit('close',1); return; } child.stdout.write(JSON.stringify(options.quota || {total:1000,used:200,free:300,other:400,trashed:100})); } if(args[0] === 'listremotes') child.stdout.write(options.remote || 'gdrive: drive\n'); child.emit('close',0); });
+    else setImmediate(() => { if (args[0] === 'check' && options.checkError) { child.stderr.write('<5>NOTICE: Bilder: Duplicate directory found in destination - ignoring\n<5>NOTICE: Drive: 174 files missing\n<5>NOTICE: Drive: 282691 matching files\n'); child.emit('close', 1); return; } if(args[0] === 'about') { if(options.quotaError) { child.emit('close',1); return; } child.stdout.write(JSON.stringify(options.quota || {total:1000,used:200,free:300,other:400,trashed:100})); } if(args[0] === 'listremotes') child.stdout.write(options.remote || 'gdrive: drive\n'); child.emit('close',0); });
     return child;
   };
   let blocked = false;
@@ -110,6 +110,8 @@ test('Fehler im Zielvergleich erhält Upload-Ergebnis, meldet Fehler und startet
   f.children[0].emit('close',0); await tick(); await tick();
   assert.equal(f.state.drive.status,'failed'); assert.equal(f.state.drive.results[0].status,'success');
   assert.equal(f.state.drive.results[0].verification.status,'failed');
+  const v=f.state.drive.history[0].results[0].verification;
+  assert.equal(v.missing,174);assert.equal(v.matching,282691);assert.equal(v.duplicates,1);
   assert.equal(f.state.drive.verification.status,'failed'); assert.equal(f.children.length,1);
   assert.equal(f.state.drive.lastSuccess,undefined); assert.match(f.notifications[0][0],/gdrive\/run/);
 });
