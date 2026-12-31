@@ -876,7 +876,9 @@ body[data-page=strategy] #strategy>.page-heading { padding-left:16px; border-lef
 .report-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
 .report-metrics>div{background:white;border:1px solid #dbe4f3;border-radius:14px;padding:18px}
 .report-metrics strong{font-size:26px;color:#2459be;display:block}
-.report-panel{margin-bottom:18px}
+#reportBody .report-panel{margin-bottom:18px;padding:clamp(16px,2vw,24px)}
+.report-panel>.report-row:last-child{padding-bottom:0}
+.report-row>a{max-width:100%;overflow-wrap:anywhere}
 .report-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #e2e8f4;padding:14px 0;overflow-wrap:anywhere}
 .report-row>div{flex:1 1 270px;min-width:0}
 .report-row small{display:block;white-space:pre-line;line-height:1.75;margin-top:5px}
