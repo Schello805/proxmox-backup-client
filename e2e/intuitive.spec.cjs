@@ -16,6 +16,18 @@ test('Backup-Ziele, Allgemeines und Datenpläne bleiben bei Änderungen voneinan
   const config=(await (await page.request.get('/api/status')).json()).config; expect(config.timezone).toBe('UTC'); expect(config.schedules.software).toEqual({days:[1,2,3,4,5],time:'03:45'}); expect(config.repository).toBe('test@pbs@pbs-neu.local:test-store');
 });
 
+test('Mount-Hinweis öffnet den lesenden Prüfbefehl der betroffenen Quelle', async ({ page, app }) => {
+  await login(page);
+  await app.setMount('/mnt/Daten/Software', { source: '//test-nas/daten' });
+  await page.getByRole('button', { name: '↻ Aktualisieren', exact: true }).click();
+  await page.locator('tr[data-folder="software"]').getByRole('button', { name: 'Zuordnung prüfen' }).click();
+  await page.locator('#sourceProblem a').click();
+  await expect(page.locator('#mountSource')).toHaveValue('software');
+  await expect(page.locator('#mountAction')).toHaveValue('inspect');
+  await expect(page.locator('#mountCommand')).toContainText('/mnt/Daten/Software');
+  await expect(page.locator('#mountCommand')).toContainText('df -T');
+});
+
 test('Falsche Mount-Zuordnung nennt die Freigabe und bietet eine konkrete Prüfung ohne automatische Bestätigung', async ({ page, app },testInfo) => {
   await login(page); await app.setMount('/mnt/Daten/Daten',{source:'//test-nas/software'}); await page.getByRole('button',{name:'↻ Aktualisieren',exact:true}).click();
   const row=page.locator('tr[data-folder="daten"]'); await expect(row.locator('.problem-message')).toHaveText('Daten zeigt auf „software“ statt „daten“.');

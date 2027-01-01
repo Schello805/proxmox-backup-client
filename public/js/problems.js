@@ -7,7 +7,18 @@ export function sourceProblem(folder, job = folder.job || {}, health = folder.he
     return { kind: 'mount', message: `${folder.name} zeigt auf „${sameName ? actual : name(actual)}“ statt „${sameName ? expected : name(expected)}“.`, action: 'Zuordnung prüfen', view: 'source', help: 'Die Bind-Mount-Zuordnung am Proxmox-Host prüfen. Die erwartete Freigabe nur ändern, wenn der Wechsel beabsichtigt ist.' };
   }
   if (folder.checking && !folder.checkedAt) return null;
-  if (!folder.ok) return { kind: 'mount', message: !folder.mount ? `${folder.name} ist nicht erreichbar oder nicht lesbar.` : ['cifs','smb3','nfs','nfs4'].includes(folder.mount.type) ? `${folder.name} ist nicht lesbar.` : `${folder.name} ist im LXC nicht als Netzwerkfreigabe eingebunden.`, action: 'Mount prüfen', view: 'source', help: 'Mount am Host und Durchreichung in den LXC prüfen. Danach Leserechte des Dienstbenutzers qnap-backup kontrollieren.' };
+  if (!folder.ok) {
+    const issue = { kind: 'mount', action: 'Mount prüfen', view: 'source' };
+    if (!folder.mount) return { ...issue, message: `${folder.name} ist nicht erreichbar oder nicht lesbar.`, help: folder.error || 'Prüfe, ob der Ordner im LXC existiert und qnap-backup ihn öffnen kann.' };
+    if (['cifs','smb3','nfs','nfs4'].includes(folder.mount.type)) {
+      return { ...issue, message: `Die Freigabe für ${folder.name} ist eingebunden. Die Leseprüfung ist fehlgeschlagen.`, help: 'Prüfe die Verbindung zum NAS und ob der Dienstbenutzer qnap-backup den Ordner öffnen kann.' };
+    }
+    return {
+      ...issue,
+      message: `Backup gesperrt. Unter ${folder.path || folder.name} sieht der LXC ein lokales Dateisystem (${folder.mount.type}).`,
+      help: 'Prüfe auf dem Proxmox-Host, ob die Freigabe eingebunden ist und der Mountpoint auf diesen LXC-Pfad zeigt. Wurde die Freigabe erst nach dem LXC-Start eingebunden, beende laufende Sicherungen, fahre den LXC herunter und starte ihn erneut.'
+    };
+  }
   if (!folder.targetRepository || target.hasPassword === false) return { kind: 'target', message: 'Das Backup-Ziel ist noch nicht vollständig eingerichtet.', action: 'Backup-Ziel einrichten', view: 'targets', help: 'PBS-Adresse, Datastore und Zugang unter Backup-Ziele speichern.' };
   if (connection?.ok === false) return { kind: 'target', message: 'Das PBS-Ziel konnte nicht erreicht oder der Zugang nicht bestätigt werden.', action: 'Backup-Ziel prüfen', view: 'targets', help: 'Adresse, Zugang, Datastore-Rechte und Fingerprint prüfen und die Verbindung erneut testen.' };
   if (job.status === 'failed') return { kind: 'job', message: 'Die letzte Sicherung ist fehlgeschlagen.', action: 'Protokoll prüfen', view: 'log', help: job.error || 'Das Protokoll enthält die Meldung des Backup Clients.' };

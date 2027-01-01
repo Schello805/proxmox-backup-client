@@ -575,7 +575,14 @@ function renderFolderState(cell, folder, job, health) {
 function renderSourceProblem(id) {
   const folder = folderData.find(item => item.id === id), issue = issueFor(folder), box = $('#sourceProblem'); box.hidden = !issue; box.replaceChildren(); if (!issue) return;
   box.append(element('strong', issue.message), element('p', issue.help, 'hint'));
-  if (issue.kind === 'mount') { box.append(element('code', 'Erkannt: ' + (folder.mount?.source || 'kein Netzwerk-Mount')), element('code', 'Erwartet: ' + (folder.expectedSource || 'noch nicht festgelegt'))); }
+  if (issue.kind === 'mount') {
+    box.append(element('code', 'Pfad im LXC: ' + folder.path),
+      element('code', 'Erkannt: ' + (folder.mount?.source || 'unbekannt')),
+      element('code', 'Erwartet: ' + (folder.expectedSource || 'noch nicht festgelegt')));
+    const link = element('a', 'Prüfbefehl für Proxmox öffnen', 'secondary');
+    link.href = '#mountTools/' + id;
+    box.append(link);
+  }
   else { const button = element('button', issue.action, 'secondary'); button.type = 'button'; button.addEventListener('click', () => openProblem(folder, issue)); box.append(button); }
 }
 partitionTools = installPartitions({api,element,refresh});

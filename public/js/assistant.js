@@ -162,7 +162,7 @@ export function installMountTools({ getConfig, element }) {
           if(!/^(?:\/\/[^/\s]+\/[^\r\n\0]+|(?:[^/:\s]+|\[[a-fA-F0-9:]+\]):\/[^\r\n\0]*)$/.test(expected))throw new Error('Erwartete Netzwerkfreigabe als //server/freigabe (SMB) oder server:/export (NFS) angeben.');
           script+=`host_path=${quote(host)}\nexpected=${quote(expected)}\n[ "$(findmnt -n -o SOURCE -T "$host_path")" = "$expected" ] || { echo 'Falsche Netzwerkfreigabe am Host.'; exit 1; }\ncase "$(findmnt -n -o FSTYPE -T "$host_path")" in cifs|smb3|nfs|nfs4) ;; *) echo 'Kein SMB- oder NFS-Mount.'; exit 1 ;; esac\npct set "$ct" "-$slot" "$host_path,mp=$lxc_path,ro=1"\n`;
         }else script+='pct set "$ct" --delete "$slot"\n';
-      }else script+=`pct exec "$ct" -- findmnt -T "$lxc_path" -o TARGET,SOURCE,FSTYPE\npct exec "$ct" -- runuser -u qnap-backup -- ls -- "$lxc_path"\n`;
+      }else script+=`pct exec "$ct" -- findmnt -T "$lxc_path" -o TARGET,SOURCE,FSTYPE\\npct exec "$ct" -- runuser -u qnap-backup -- df -T -- "$lxc_path"\\npct exec "$ct" -- runuser -u qnap-backup -- ls -- "$lxc_path" >/dev/null\\necho 'Ordner für qnap-backup lesbar.'\\n`;
       command=script+'QNAP_MOUNT';$('#mountCommand').textContent=command;$('#mountCommandHint').textContent=action==='inspect'?'Nur lesende Prüfung. Der LXC muss laufen.':'Ändert ausschließlich die Durchreichung im gestoppten LXC. Vor Ausführung ID und Pfade prüfen.';
     }catch(error){$('#mountCommand').textContent='';$('#mountCommandHint').textContent=error.message;}
     $('#copyMountCommand').disabled=!command;
@@ -174,5 +174,22 @@ export function installMountTools({ getConfig, element }) {
     try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(command);else{const area=element('textarea');area.value=command;document.body.append(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw new Error();}$('#mountCopyResult').textContent='Befehl kopiert.';}
     catch{$('#mountCopyResult').textContent='Befehl markieren und mit Strg+C kopieren.';}
   });
-  document.addEventListener('open-mount-tools',()=>{if(location.hash==='#mountTools'){const sources=getConfig()?.sources||[];const next=JSON.stringify(sources);if(next===inventory)return;inventory=next;const selected=$('#mountSource').value;$('#mountSource').replaceChildren(...sources.map(source=>{const option=element('option',source.name);option.value=source.id;return option;}));if(sources.some(source=>source.id===selected))$('#mountSource').value=selected;select();}});
+  document.addEventListener('open-mount-tools', () => {
+    const sources = getConfig()?.sources || [];
+    const next = JSON.stringify(sources);
+    const requested = location.hash.split('/')[1];
+    const source = sources.find(item => item.id === requested);
+    if (next === inventory && !requested) return;
+    inventory = next;
+    const selected = source?.id || $('#mountSource').value;
+    $('#mountSource').replaceChildren(...sources.map(item => {
+      const option = element('option', item.name);
+      option.value = item.id;
+      return option;
+    }));
+    if (sources.some(item => item.id === selected)) $('#mountSource').value = selected;
+    if (requested) $('#mountAction').value = 'inspect';
+    select();
+    if (source) window.scrollTo(0, 0);
+  });
 }

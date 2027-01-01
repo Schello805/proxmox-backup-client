@@ -10,6 +10,18 @@ test('findet CIFS-Durchreichung und wählt den längsten Mountpfad', () => {
  assert.equal(mountFor('/mnt/Daten2', mounts).type, 'ext4');
  assert.equal(mountFor('/mnt/Daten', mounts).target, '/mnt/Daten');
 });
+test('Überlagerte Mounts folgen der Linux-Hierarchie unabhängig von der Zeilenfolge', () => {
+  const path = '/mnt/Daten/Filme';
+  const local = '30 1 8:1 /mnt/pve/Filme ' + path + ' rw - ext4 /dev/mapper/pve-root rw';
+  const share = '12 30 0:3 / ' + path + ' rw - cifs //192.168.1.21/Filme rw';
+  const hidden = '40 30 8:2 / ' + path + '/HD rw - ext4 /dev/local rw';
+  const cover = '50 12 8:1 / ' + path + ' rw - ext4 /dev/root rw';
+  for (const lines of [[local, share, hidden], [hidden, share, local]]) {
+    assert.equal(mountFor(path, lines.join('\n')).source, '//192.168.1.21/Filme');
+    assert.equal(mountFor(path + '/HD', lines.join('\n')).id, '12');
+    assert.equal(mountFor(path, [cover, ...lines].join('\n')).type, 'ext4');
+  }
+});
 test('dekodiert Leerzeichen in Mountinfo und verwechselt keine Präfixe', () => {
  assert.equal(mountFor('/mnt/Meine Daten/Filme', '2 1 0:3 / /mnt/Meine\\040Daten rw - cifs //qnap/Meine\\040Daten rw').source, '//qnap/Meine Daten');
  assert.equal(mountFor('/mnt/Daten', ''), null);
